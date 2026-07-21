@@ -7,7 +7,10 @@ import 'package:echo_music/core/services/database_service.dart';
 import 'features/library/widgets/library_screen.dart';
 import 'core/services/audio_handler.dart';
 import 'features/player/widgets/mini_player.dart';
-import 'features/player/providers/player_provider.dart';
+import 'shared/widgets/neon_background.dart';
+import 'shared/widgets/splash_screen.dart';
+import 'features/home/widgets/home_screen.dart';
+import 'features/explore/widgets/explore_screen.dart';
 
 late AudioPlayerHandler audioHandler;
 
@@ -46,31 +49,36 @@ class EchoMusicApp extends StatelessWidget {
       material: (_, __) => MaterialAppData(
         theme: ThemeData(
           brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF0A0A0A), // Negro Premium
-          primaryColor: Colors.cyanAccent,
+          scaffoldBackgroundColor: const Color(0xFF050508),
+          primaryColor: const Color(0xFF00FFFF),
           colorScheme: const ColorScheme.dark(
-            primary: Colors.cyanAccent,
-            secondary: Colors.cyanAccent,
-            surface: Color(0xFF121212),
+            primary: Color(0xFF00FFFF),
+            secondary: Color(0xFF00FFFF),
+            surface: Color(0xFF0A0A10),
           ),
           sliderTheme: SliderThemeData(
-            activeTrackColor: Colors.cyanAccent,
-            inactiveTrackColor: Colors.cyan.withOpacity(0.2),
-            thumbColor: Colors.cyanAccent,
-            trackHeight: 2.0,
+            activeTrackColor: const Color(0xFF00FFFF),
+            inactiveTrackColor: const Color(0xFF00FFFF).withValues(alpha: 0.12),
+            thumbColor: const Color(0xFF00FFFF),
+            trackHeight: 3.0,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
+          ),
+          bottomNavigationBarTheme: BottomNavigationBarThemeData(
+            backgroundColor: const Color(0xFF050508),
+            selectedItemColor: const Color(0xFF00FFFF),
+            unselectedItemColor: Colors.white38,
           ),
         ),
       ),
       cupertino: (_, __) => CupertinoAppData(
         theme: const CupertinoThemeData(
           brightness: Brightness.dark,
-          primaryColor: Color(0xFF00FFFF), // Cyan
-          scaffoldBackgroundColor: Color(0xFF0A0A0A),
-          barBackgroundColor: Color(0xFF121212),
+          primaryColor: Color(0xFF00FFFF),
+          scaffoldBackgroundColor: Color(0xFF050508),
+          barBackgroundColor: Color(0xFF0A0A10),
         ),
       ),
-      home: const MainScreen(),
+      home: SplashScreen(nextScreen: const MainScreen()),
     );
   }
 }
@@ -88,23 +96,25 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return PlatformScaffold(
-      body: Column(
-        children: [
-          Expanded(
-            child: IndexedStack(
-              index: _currentIndex,
-              children: [
-                const HomeScreen(),
-                const Center(child: Text('Explorar - Próximamente', style: TextStyle(color: Colors.white54))),
-                const LibraryScreen(),
-              ],
+      body: NeonBackground(
+        child: Column(
+          children: [
+            Expanded(
+              child: IndexedStack(
+                index: _currentIndex,
+                children: const [
+                  HomeScreen(),
+                  ExploreScreen(),
+                  LibraryScreen(),
+                ],
+              ),
             ),
-          ),
-          const MiniPlayer(),
-        ],
+            const MiniPlayer(),
+          ],
+        ),
       ),
       bottomNavBar: PlatformNavBar(
-        backgroundColor: const Color(0xFF121212),
+        backgroundColor: const Color(0xFF050508),
         currentIndex: _currentIndex,
         itemChanged: (index) {
           setState(() {
@@ -118,7 +128,7 @@ class _MainScreenState extends State<MainScreen> {
           ),
           BottomNavigationBarItem(
             icon: Icon(PlatformIcons(context).search),
-            label: 'Search',
+            label: 'Explorar',
           ),
           BottomNavigationBarItem(
             icon: Icon(PlatformIcons(context).collections),
@@ -127,75 +137,5 @@ class _MainScreenState extends State<MainScreen> {
         ],
       ),
     );
-  }
-}
-
-class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
-
-  @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  final _searchController = TextEditingController();
-  bool _isLoading = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: PlatformTextField(
-                    controller: _searchController,
-                    hintText: 'Search YouTube Music...',
-                    onSubmitted: (query) => _performSearch(query, context),
-                  ),
-                ),
-                PlatformIconButton(
-                  icon: Icon(PlatformIcons(context).search),
-                  onPressed: () => _performSearch(_searchController.text, context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-            if (_isLoading)
-              PlatformCircularProgressIndicator()
-            else
-              const Text('Escribe una canción y presiona Buscar'),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _performSearch(String query, BuildContext context) async {
-    if (query.trim().isEmpty) return;
-    setState(() => _isLoading = true);
-    try {
-      final ytService = ref.read(youtubeServiceProvider);
-      final videos = await ytService.searchVideos(query);
-      if (videos.isNotEmpty) {
-        final controller = ref.read(playerControllerProvider.notifier);
-        await controller.playVideo(videos.first);
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se encontraron videos.')));
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
   }
 }

@@ -4,6 +4,9 @@ import '../providers/library_provider.dart';
 import '../../../core/models/song_model.dart';
 import '../../player/providers/player_provider.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
+import '../../../shared/widgets/neon_list_tile.dart';
+import '../../../shared/widgets/cyberpunk_spinner.dart';
+import '../../../shared/widgets/glitch_text.dart';
 
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
@@ -17,17 +20,37 @@ class LibraryScreen extends ConsumerWidget {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          title: const Text('Biblioteca', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          bottom: const TabBar(
+          title: const Row(
+            children: [
+              Icon(Icons.collections, color: Color(0xFF00FFFF), size: 22,
+                  shadows: [Shadow(color: Color(0xFF00FFFF), blurRadius: 8)]),
+              SizedBox(width: 10),
+              GlitchText(
+                text: 'BIBLIOTECA',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 3.0,
+                ),
+                glitchInterval: Duration(seconds: 7),
+              ),
+            ],
+          ),
+          bottom: TabBar(
             isScrollable: true,
-            indicatorColor: Colors.cyanAccent,
-            labelColor: Colors.cyanAccent,
+            indicatorColor: const Color(0xFF00FFFF),
+            indicatorWeight: 3,
+            labelColor: const Color(0xFF00FFFF),
             unselectedLabelColor: Colors.white54,
-            tabs: [
-              Tab(text: 'Historial'),
-              Tab(text: 'Me gusta'),
-              Tab(text: 'Descargas'),
-              Tab(text: 'Playlists'),
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorPadding: const EdgeInsets.symmetric(horizontal: 16),
+            labelStyle: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0),
+            tabs: const [
+              Tab(text: 'HISTORIAL'),
+              Tab(text: 'ME GUSTA'),
+              Tab(text: 'DESCARGAS'),
+              Tab(text: 'PLAYLISTS'),
             ],
           ),
         ),
@@ -43,11 +66,12 @@ class LibraryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildList(BuildContext context, WidgetRef ref, AlwaysAliveProviderBase<AsyncValue<List<SongModel>>> provider, String emptyMsg) {
+  Widget _buildList(BuildContext context, WidgetRef ref, ProviderBase<AsyncValue<List<SongModel>>> provider, String emptyMsg) {
     final asyncData = ref.watch(provider);
+    final mediaItem = ref.watch(mediaItemProvider).value;
     
     return asyncData.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: Colors.cyanAccent)),
+      loading: () => const Center(child: CyberpunkSpinner(size: 48)),
       error: (e, st) => const Center(child: Text('Error al cargar', style: TextStyle(color: Colors.red))),
       data: (songs) {
         if (songs.isEmpty) {
@@ -55,27 +79,37 @@ class LibraryScreen extends ConsumerWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.music_note, size: 64, color: Colors.white24),
+                Icon(Icons.library_music, size: 64, color: const Color(0xFF00FFFF).withValues(alpha: 0.2)),
                 const SizedBox(height: 16),
-                Text(emptyMsg, style: const TextStyle(color: Colors.white54)),
+                Text(emptyMsg, style: TextStyle(color: Colors.white.withValues(alpha: 0.5))),
               ],
             ),
           );
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.only(top: 8, bottom: 80), // padding para MiniPlayer
+          padding: const EdgeInsets.only(top: 16, bottom: 80, left: 8, right: 8),
           itemCount: songs.length,
           itemBuilder: (context, index) {
             final song = songs[index];
-            return ListTile(
+            final isActive = song.videoId == mediaItem?.id;
+            
+            return NeonListTile(
+              isActive: isActive,
               leading: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Image.network(song.artUrl, width: 48, height: 48, fit: BoxFit.cover),
+                borderRadius: BorderRadius.circular(6),
+                child: Image.network(song.artUrl, width: 48, height: 48, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 48, height: 48, color: Colors.grey[900],
+                    child: const Icon(Icons.music_note, color: Color(0xFF00FFFF), size: 20),
+                  ),
+                ),
               ),
-              title: Text(song.title, style: const TextStyle(color: Colors.white), maxLines: 1),
-              subtitle: Text(song.artist, style: const TextStyle(color: Colors.white54), maxLines: 1),
-              trailing: const Icon(Icons.more_vert, color: Colors.white54),
+              title: song.title,
+              subtitle: song.artist,
+              trailing: isActive 
+                  ? const Icon(Icons.volume_up, color: Color(0xFF00FFFF), size: 20, shadows: [Shadow(color: Color(0xFF00FFFF), blurRadius: 6)])
+                  : const Icon(Icons.play_arrow, color: Colors.white54, size: 20),
               onTap: () {
                 final video = Video(
                   VideoId(song.videoId),
@@ -105,32 +139,41 @@ class LibraryScreen extends ConsumerWidget {
     final asyncData = ref.watch(playlistsProvider);
     
     return asyncData.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: Colors.cyanAccent)),
+      loading: () => const Center(child: CyberpunkSpinner(size: 48)),
       error: (e, st) => const Center(child: Text('Error al cargar', style: TextStyle(color: Colors.red))),
       data: (playlists) {
         if (playlists.isEmpty) {
-          return const Center(
-            child: Text('No tienes Playlists.', style: TextStyle(color: Colors.white54)),
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.queue_music, size: 64, color: const Color(0xFF00FFFF).withValues(alpha: 0.2)),
+                const SizedBox(height: 16),
+                Text('No tienes Playlists.', style: TextStyle(color: Colors.white.withValues(alpha: 0.5))),
+              ],
+            ),
           );
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.only(top: 8, bottom: 80),
+          padding: const EdgeInsets.only(top: 16, bottom: 80, left: 8, right: 8),
           itemCount: playlists.length,
           itemBuilder: (context, index) {
             final playlist = playlists[index];
-            return ListTile(
+            return NeonListTile(
               leading: Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
                   color: Colors.grey[900],
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFF00FFFF).withValues(alpha: 0.3)),
                 ),
-                child: const Icon(Icons.queue_music, color: Colors.cyanAccent),
+                child: const Icon(Icons.queue_music, color: Color(0xFF00FFFF)),
               ),
-              title: Text(playlist.name, style: const TextStyle(color: Colors.white)),
-              subtitle: Text('${playlist.songs.length} canciones', style: const TextStyle(color: Colors.white54)),
+              title: playlist.name,
+              subtitle: '${playlist.songs.length} canciones',
+              trailing: const Icon(Icons.chevron_right, color: Colors.white54),
             );
           },
         );
